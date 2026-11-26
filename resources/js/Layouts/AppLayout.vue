@@ -5,7 +5,7 @@ import Banner from '@/Components/Banner.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
-import { money } from '@/money';
+import { roundedMoney } from '@/money';
 defineProps({ title: String });
 const menuOpen = ref(false);
 const navigation = [
@@ -53,7 +53,7 @@ const navigation = [
                             :href="route('usage.index')"
                             class="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200 transition hover:bg-indigo-100"
                         >
-                            {{ money($page.props.credits) }}
+                            {{ roundedMoney($page.props.credits) }}
                             available
                         </Link>
                         <div class="relative ms-1 border-s border-slate-200 ps-3">
@@ -113,7 +113,7 @@ const navigation = [
                         {{ item.label }}
                     </Link>
                     <div class="border-t border-slate-200 px-3 pt-3 text-sm text-slate-600">
-                        {{ money($page.props.credits) }} available
+                        {{ roundedMoney($page.props.credits) }} available
                     </div>
                     <Link v-if="$page.props.isAdmin" :href="route('admin.users.index')" class="rounded-lg px-3 py-2.5 text-sm hover:bg-slate-100">Users</Link>
                     <Link :href="route('profile.show')" class="px-3 py-2 text-sm">Profile</Link>

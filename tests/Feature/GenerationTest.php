@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\GenerationBilling;
 use App\Services\PixelforgeClient;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -351,6 +352,17 @@ class GenerationTest extends TestCase
         $this->actingAs($user)->get('/generations')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Generations/Index')->has('generations.data', 0));
         $this->get('/usage')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Ledger/Index')->has('entries.data', 0));
         $this->get('/dashboard?view=admin')->assertForbidden();
+    }
+
+    public function test_admin_report_defaults_to_the_current_utc_month_through_today(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-26 12:00:00', 'UTC'));
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->component('AppUsage/Index')
+            ->where('filters.from', '2026-11-01')
+            ->where('filters.to', '2026-11-26'));
     }
 
     public function test_admin_report_groups_by_completion_day_and_has_personal_switch(): void

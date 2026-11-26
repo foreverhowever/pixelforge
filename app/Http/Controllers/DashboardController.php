@@ -34,8 +34,9 @@ class DashboardController extends Controller
                 'hasActive' => (clone $query)->whereIn('status', ['queued', 'processing'])->exists(),
             ]);
         }
-        $from = $filters['from'] ?? now('UTC')->subDays(29)->toDateString();
-        $to = $filters['to'] ?? now('UTC')->toDateString();
+        $today = now('UTC');
+        $from = $filters['from'] ?? $today->copy()->startOfMonth()->toDateString();
+        $to = $filters['to'] ?? $today->toDateString();
         $query = Generation::query()->where('status', 'succeeded')->where('completed_at', '>=', $from.' 00:00:00')->where('completed_at', '<=', $to.' 23:59:59')
             ->when($filters['user'] ?? null, fn ($q, $user) => $q->where('user_id', $user));
         $daily = (clone $query)->selectRaw('DATE(completed_at) as date, COUNT(*) as generations, SUM(actual_charge) as charged, SUM(provider_cost) as provider_cost')->groupByRaw('DATE(completed_at)')->orderByDesc('date')->get();

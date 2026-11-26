@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import DashboardTabs from '@/Components/DashboardTabs.vue';
@@ -6,6 +7,8 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import InputError from '@/Components/InputError.vue';
 import { money, dateTime } from '@/money';
 const props = defineProps({ summary: Object, daily: Array, byUser: Array, users: Array, filters: Object, reconciliation: Object });
+const reconciliationDays = computed(() => [...(props.reconciliation?.days ?? [])]
+    .sort((first, second) => second.date.localeCompare(first.date)));
 const form = useForm({ ...props.filters, view: 'admin' });
 function filter() { form.get(route('dashboard'), { preserveState: true, preserveScroll: true }); }
 </script>
@@ -133,7 +136,7 @@ function filter() { form.get(route('dashboard'), { preserveState: true, preserve
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="day in reconciliation.days" :key="day.date">
+                            <tr v-for="day in reconciliationDays" :key="day.date">
                                 <td>{{ day.date }}</td>
                                 <td>{{ money(day.local_cost) }}</td>
                                 <td>{{ money(day.provider_cost) }}</td>
