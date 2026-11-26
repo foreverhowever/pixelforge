@@ -10,7 +10,7 @@ Schedule::call(function (): void {
         foreach ($generations as $generation) {
             if ($generation->provider_id !== null) {
                 PollGeneration::dispatch($generation->id);
-            } elseif ($generation->submission_attempts < 5) {
+            } elseif (SubmitGeneration::canAttempt($generation)) {
                 SubmitGeneration::dispatch($generation->id);
             }
         }

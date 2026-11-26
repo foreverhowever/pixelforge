@@ -27,6 +27,8 @@ class GenerationController extends Controller
             'generations' => $request->user()->generations()->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))->latest('id')->paginate(12)->withQueryString(),
             'hasActive' => $request->user()->generations()->whereIn('status', ['queued', 'processing'])->exists(),
             'filters' => ['status' => $filters['status'] ?? ''],
+            'quickAttempts' => SubmitGeneration::QUICK_ATTEMPTS,
+            'maxAttempts' => SubmitGeneration::MAX_ATTEMPTS,
         ]);
     }
 
@@ -52,8 +54,10 @@ class GenerationController extends Controller
     public function retry(Request $request, Generation $generation): RedirectResponse
     {
         abort_unless($generation->user_id === $request->user()->id, 403);
-        abort_if($generation->isFinished() || $generation->provider_id !== null || $generation->submission_attempts < 5, 409);
-        $generation->forceFill(['submission_attempts' => 0, 'error' => null])->save();
+        $reset = Generation::query()->whereKey($generation->id)->where('status', 'queued')
+            ->whereNull('provider_id')->where('submission_attempts', '>=', SubmitGeneration::MAX_ATTEMPTS)
+            ->update(['submission_attempts' => 0]);
+        abort_unless($reset === 1, 409);
         SubmitGeneration::dispatch($generation->id);
 
         return back();

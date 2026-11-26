@@ -27,6 +27,8 @@ watch(() => [form.prompt, form.size, form.quality, references.value], () => {
     timer = setTimeout(estimate, 400);
 });
 async function estimate() {
+    quoteError.value = '';
+    loading.value = true;
     controller = new AbortController();
     const activeController = controller;
     try {
@@ -136,7 +138,7 @@ onBeforeUnmount(() => { clearTimeout(timer); controller?.abort(); });
                         <p class="mt-1 text-sm text-slate-500">Estimated charge</p>
                     </div>
                     <div class="flex justify-between gap-3 border-t border-slate-100 pt-4 text-sm">
-                        <span>Maximum reservation</span>
+                        <span>Reserved now</span>
                         <span class="font-semibold">{{ money(quote.maximum_charge) }}</span>
                     </div>
                     <p v-if="!canAfford" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
@@ -147,8 +149,11 @@ onBeforeUnmount(() => { clearTimeout(timer); controller?.abort(); });
                 </div>
                 <p v-else-if="!quoteError" class="text-sm text-slate-500">Enter a prompt to see your estimate before submitting.</p>
                 <p v-if="quoteError" role="alert" class="text-sm text-red-700">{{ quoteError }}</p>
+                <button v-if="quoteError" type="button" class="self-start text-sm font-semibold text-indigo-700 hover:underline" @click="estimate">
+                    Retry estimate
+                </button>
                 <p class="text-sm leading-relaxed text-slate-500">
-                    Prices include a 25% markup. The final charge depends on actual token usage. We reserve the maximum and return any unused credits when finished. Failed generations cost nothing.
+                    Prices include a 25% markup. The final charge uses actual token usage and the provider’s rates when it accepts the request. If rates increase, the charge can exceed the reservation. We return unused credits when the generation finishes. Failed generations cost nothing.
                 </p>
             </aside>
         </div>

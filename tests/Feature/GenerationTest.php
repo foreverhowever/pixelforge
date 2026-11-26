@@ -100,7 +100,7 @@ class GenerationTest extends TestCase
         Queue::fake([SubmitGeneration::class]);
         $user = User::factory()->create(['credit_balance' => 400_000_000]);
 
-        $this->actingAs($user)->post('/generations', $this->input())->assertSessionHasErrors(['prompt' => 'Not enough credits for the maximum possible charge. Buy credits first.']);
+        $this->actingAs($user)->post('/generations', $this->input())->assertSessionHasErrors(['prompt' => 'Not enough credits for the reservation. Buy credits first.']);
 
         $this->assertDatabaseCount('generations', 0);
         $this->assertDatabaseCount('ledger_entries', 0);
@@ -257,6 +257,62 @@ class GenerationTest extends TestCase
         $this->assertSame(532_656_250, $user->fresh()->credit_balance);
         $this->assertDatabaseHas('generations', ['id' => $generation->id, 'status' => 'queued', 'submission_attempts' => 5]);
         Http::assertSentCount(1);
+    }
+
+    public function test_background_confirmation_waits_then_reuses_the_original_idempotency_key(): void
+    {
+        $generation = $this->reserve(User::factory()->create(['credit_balance' => 1_000_000_000]));
+        $generation->forceFill(['submission_attempts' => 5])->save();
+        Http::preventStrayRequests();
+        Http::fake(['pixelforge.promptedit.dev/v1/generations' => Http::response($this->providerData($generation), 202)]);
+        Queue::fake();
+        $job = new SubmitGeneration($generation->id);
+        $client = app(PixelforgeClient::class);
+        $billing = app(GenerationBilling::class);
+
+        $job->handle($client, $billing);
+        Http::assertNothingSent();
+
+        $this->travel(5)->minutes();
+        $job->handle($client, $billing);
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request->hasHeader('Idempotency-Key', $generation->request_id));
+        $this->assertDatabaseHas('generations', ['id' => $generation->id, 'status' => 'succeeded', 'submission_attempts' => 6]);
+    }
+
+    public function test_final_background_attempt_keeps_the_hold_when_confirmation_is_rate_limited(): void
+    {
+        $user = User::factory()->create(['credit_balance' => 1_000_000_000]);
+        $generation = $this->reserve($user);
+        $generation->forceFill(['submission_attempts' => 7])->save();
+        $this->travel(15)->minutes();
+        Http::preventStrayRequests();
+        Http::fake(['pixelforge.promptedit.dev/v1/generations' => Http::response(['error' => ['code' => 'rate_limit_exceeded']], 429)]);
+        $job = new SubmitGeneration($generation->id);
+
+        $job->handle(app(PixelforgeClient::class), app(GenerationBilling::class));
+        $this->travel(20)->minutes();
+        $job->handle(app(PixelforgeClient::class), app(GenerationBilling::class));
+
+        Http::assertSentCount(1);
+        $this->assertSame(532_656_250, $user->fresh()->credit_balance);
+        $this->assertDatabaseHas('generations', ['id' => $generation->id, 'status' => 'queued', 'submission_attempts' => 8]);
+    }
+
+    public function test_manual_confirmation_is_available_after_background_attempts_are_exhausted(): void
+    {
+        $user = User::factory()->create(['credit_balance' => 1_000_000_000]);
+        $generation = $this->reserve($user);
+        $generation->forceFill(['submission_attempts' => 8])->save();
+        Queue::fake();
+
+        $this->actingAs($user)->from(route('generations.index'))->post(route('generations.retry', $generation))
+            ->assertRedirectToRoute('generations.index');
+
+        Queue::assertPushed(SubmitGeneration::class, fn (SubmitGeneration $job): bool => $job->generationId === $generation->id);
+        $this->assertDatabaseHas('generations', ['id' => $generation->id, 'request_id' => $generation->request_id, 'submission_attempts' => 0]);
+        $this->assertSame(532_656_250, $user->fresh()->credit_balance);
     }
 
     public function test_polling_settles_a_generation_without_webhooks(): void

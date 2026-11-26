@@ -5,11 +5,14 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import Pagination from '@/Components/Pagination.vue';
 import { money, dateTime } from '@/money';
-const props = defineProps({ generations: Object, hasActive: Boolean, filters: Object });
+const props = defineProps({ generations: Object, hasActive: Boolean, filters: Object, quickAttempts: Number, maxAttempts: Number });
 const { start, stop } = usePoll(3000, { only: ['generations', 'hasActive', 'credits'], preserveScroll: true }, { autoStart: false });
 watch(() => props.hasActive, (active) => active ? start() : stop(), { immediate: true });
 function filter(event) { router.get(route('generations.index'), { status: event.target.value }, { preserveState: true }); }
 function expired(generation) { return generation.image_url_expires_at && new Date(generation.image_url_expires_at) <= new Date(); }
+function isConfirmationPending(generation) {
+    return generation.status === 'queued' && !generation.provider_id && generation.submission_attempts >= props.quickAttempts;
+}
 </script>
 <template>
     <AppLayout title="Generation history">
@@ -73,7 +76,7 @@ function expired(generation) { return generation.image_url_expires_at && new Dat
                     </div>
                     <div class="flex flex-1 flex-col gap-4 p-5">
                         <div class="flex items-center justify-between gap-3">
-                            <StatusBadge :status="generation.status" />
+                            <StatusBadge :status="generation.status" :label="isConfirmationPending(generation) ? 'Confirmation pending' : undefined" />
                             <span class="text-xs text-slate-500">
                                 {{ generation.size }}
                                 ·
@@ -83,7 +86,7 @@ function expired(generation) { return generation.image_url_expires_at && new Dat
                         <p class="line-clamp-3 text-sm font-medium leading-relaxed text-slate-900">{{ generation.prompt }}</p>
                         <p v-if="generation.error" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{{ generation.error }}</p>
                         <Link
-                            v-if="!generation.provider_id && generation.submission_attempts >= 5 && generation.status === 'queued'"
+                            v-if="isConfirmationPending(generation) && generation.submission_attempts >= maxAttempts"
                             :href="route('generations.retry', generation.id)"
                             method="post"
                             as="button"

@@ -26,7 +26,7 @@ class GenerationBilling
                 return $existing;
             }
             if ($user->credit_balance < $quote['maximum_charge']) {
-                throw ValidationException::withMessages(['prompt' => 'Not enough credits for the maximum possible charge. Buy credits first.']);
+                throw ValidationException::withMessages(['prompt' => 'Not enough credits for the reservation. Buy credits first.']);
             }
             $generation = $user->generations()->create([
                 ...$input, 'estimated_charge' => $quote['estimated_charge'], 'reserved_charge' => $quote['maximum_charge'], 'rates' => $quote['rates'],
